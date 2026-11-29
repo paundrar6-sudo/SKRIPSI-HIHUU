@@ -627,40 +627,171 @@ with tab_kontrib:
             fi.update_layout(**layout_dasar(height=240, hovermode="closest", showlegend=False,
                                             title=dict(text="Kenaikan RMSE saat variabel diacak (poin IHSG)")))
             st.plotly_chart(fi, width="stretch")
-            st.markdown(f"<p class='catatan'>Permutation importance, {im['n_perm']} kali pengacakan. Makin besar "
+            st.latex(r"\Delta_g = \frac{1}{B}\sum_{b=1}^{B}\mathrm{RMSE}\left(\tilde{X}_{g}^{(b)}\right)"
+                     r" - \mathrm{RMSE}\left(X\right) \qquad (3.8)")
+            st.markdown(f"<p class='catatan'>Permutation importance (Breiman, 2001): kelompok fitur g diacak B = "
+                        f"{im['n_perm']} kali pada data uji, lalu dihitung rata-rata kenaikan RMSE. Makin besar "
                         "kenaikannya, makin bergantung model pada variabel itu. Nilai di sekitar nol berarti model "
                         "praktis tidak memakainya.</p>", unsafe_allow_html=True)
 
     if eko is not None:
-        st.subheader("Analisis pelengkap: keterkaitan tanpa model LSTM")
-        kt = eko["kontemporer"]
-        gr = eko["var"]["granger"]
-        st.dataframe(pd.DataFrame([
-            {"Uji": "Kurs hari yang sama terhadap IHSG (OLS, HAC)",
-             "Hasil": f"koefisien {kt['ret_kurs']['koef']:+.3f}", "p": kt["ret_kurs"]["p_value"]},
-            {"Uji": "Perubahan BI-Rate hari yang sama terhadap IHSG (per bps)",
-             "Hasil": f"koefisien {kt['d_bi']['koef']:+.4f}", "p": kt["d_bi"]["p_value"]},
-            *[{"Uji": f"Granger: {k.replace('ret_kurs', 'kurs').replace('ret_ihsg', 'IHSG').replace('d_bi', 'BI-Rate')}",
-               "Hasil": f"F = {v['F']:.2f}", "p": v["p_value"]} for k, v in gr.items()],
-        ]), hide_index=True, width="stretch", column_config={"p": st.column_config.NumberColumn(format="%.4f")})
-        st.markdown(f"<p class='catatan'>VAR dengan {eko['var']['lag_aic']} lag (AIC). Granger &ldquo;A &rarr; B&rdquo; "
-                    "menguji apakah nilai A pada hari-hari sebelumnya membantu menjelaskan B; ini bukan bukti "
-                    "sebab-akibat.</p>", unsafe_allow_html=True)
+        st.subheader("Analisis Ekonometrika Pelengkap (Subbab 4.6)")
+        p0, p1 = eko["periode"]
+        st.markdown(f"<p class='catatan'>Analisis tanpa LSTM untuk memeriksa apakah hasil model disebabkan oleh sifat "
+                    f"data, bukan keterbatasan arsitektur. Periode {tgl(p0, singkat=True)} s.d. {tgl(p1, singkat=True)}, "
+                    f"{angka_id(eko['n'], 0)} hari bursa. Return dalam persen, perubahan BI-Rate "
+                    "dalam basis poin.</p>", unsafe_allow_html=True)
 
-        es = eko["event_study"]["ringkas"]
-        st.markdown("**Event study keputusan RDG Bank Indonesia**")
-        st.dataframe(pd.DataFrame([{
-            "Keputusan": j, "n": r["n"], "CAR [0] (%)": r["[0]"].get("car_mean"),
-            "CAR [-1,+1] (%)": r["[-1,+1]"].get("car_mean"), "p [-1,+1]": r["[-1,+1]"].get("p_value"),
-            "CAR [0,+5] (%)": r["[0,+5]"].get("car_mean"), "p [0,+5]": r["[0,+5]"].get("p_value")}
-            for j, r in es.items()]), hide_index=True, width="stretch", column_config={
-            **{c: st.column_config.NumberColumn(format="%+.3f") for c in
-               ["CAR [0] (%)", "CAR [-1,+1] (%)", "CAR [0,+5] (%)"]},
-            "p [-1,+1]": st.column_config.NumberColumn(format="%.3f"),
-            "p [0,+5]": st.column_config.NumberColumn(format="%.3f")})
-        st.markdown(f"<p class='catatan'>CAR = abnormal return kumulatif IHSG di sekitar tanggal RDG, terhadap "
-                    f"rata-rata return hari bursa ke {eko['event_study']['estimasi'][0]} s.d. "
-                    f"{eko['event_study']['estimasi'][1]}. {eko['event_study']['catatan']}</p>",
+        # --- 1. Efek hari yang sama: OLS + Newey-West (Pers. 3.4-3.5, Gambar 4.5) ---
+        kt = eko["kontemporer"]
+        st.markdown("**1. Kurs, BI-Rate, dan IHSG pada hari yang sama**")
+        c_rumus, c_grafik = st.columns([2, 3], gap="large")
+        with c_rumus:
+            st.latex(r"R_{t+h} = \beta_0 + \beta_1 K_t + \beta_2 \Delta B_t + \varepsilon_t \qquad (3.4)")
+            st.latex(r"\hat{\Omega} = \hat{\Gamma}_0 + \sum_{j=1}^{L}\left(1 - \frac{j}{L + 1}\right)"
+                     r"\left(\hat{\Gamma}_j + \hat{\Gamma}_j^{\top}\right) \qquad (3.5)")
+            st.markdown("<p class='catatan'>R = return IHSG, K = perubahan kurs JISDOR, ΔB = perubahan BI-Rate; "
+                        "di sini h = 0 (hari yang sama). Galat baku Newey-West dengan L = 5 lag tahan terhadap "
+                        "heteroskedastisitas dan autokorelasi (Newey &amp; West, 1987).</p>", unsafe_allow_html=True)
+            st.dataframe(pd.DataFrame([
+                {"Variabel": "Kurs USD/IDR (%)", "Koefisien": kt["ret_kurs"]["koef"], "p": kt["ret_kurs"]["p_value"]},
+                {"Variabel": "ΔBI-Rate (per bps)", "Koefisien": kt["d_bi"]["koef"], "p": kt["d_bi"]["p_value"]},
+            ]), hide_index=True, width="stretch", column_config={
+                "Koefisien": st.column_config.NumberColumn(format="%+.4f"),
+                "p": st.column_config.NumberColumn(format="%.2e")})
+            st.markdown(f"<p class='catatan'>R² = {angka_id(kt['r2'], 3)}, n = {kt['n']}. Pelemahan rupiah 1% "
+                        f"berkaitan dengan IHSG {angka_id(kt['ret_kurs']['koef'], 2)}% pada hari yang sama; "
+                        "BI-Rate tidak signifikan.</p>", unsafe_allow_html=True)
+        with c_grafik:
+            from features import add_features
+            dk = add_features(df)
+            dk = dk[(dk["date"] >= p0) & (dk["date"] <= p1)]
+            xk, yk = dk["ret_kurs"] * 100, dk["ret_ihsg"] * 100
+            b1 = kt["ret_kurs"]["koef"]
+            b0 = yk.mean() - b1 * xk.mean()
+            xs = np.array([xk.min(), xk.max()])
+            fs = go.Figure()
+            fs.add_trace(go.Scatter(x=xk, y=yk, mode="markers", name="Hari bursa",
+                                    marker=dict(size=4, color=C_KURS, opacity=0.4),
+                                    customdata=dk["date"].dt.strftime("%d-%m-%Y"),
+                                    hovertemplate="%{customdata}<br>kurs %{x:+.2f}%<br>IHSG %{y:+.2f}%<extra></extra>"))
+            fs.add_trace(go.Scatter(x=xs, y=b0 + b1 * xs, mode="lines", name=f"OLS, koefisien {angka_id(b1, 2)}",
+                                    line=dict(color=INK, width=2), hoverinfo="skip"))
+            fs.update_layout(**layout_dasar(height=360, hovermode="closest",
+                                            title=dict(text="Gambar 4.5 Perubahan kurs dan return IHSG pada hari yang sama"),
+                                            xaxis=dict(title="Perubahan kurs JISDOR (%), positif = rupiah melemah"),
+                                            yaxis=dict(title="Return IHSG (%)")))
+            st.plotly_chart(fs, width="stretch")
+
+        # --- 2. VAR, AIC, Granger (Pers. 3.9-3.11, Tabel 4.8) ---
+        vr = eko["var"]
+        st.markdown(f"**2. Apakah kurs dan BI-Rate membantu meramal IHSG hari berikutnya? VAR({vr['lag_aic']}) dan uji Granger**")
+        r1, r2, r3 = st.columns(3)
+        with r1:
+            st.latex(r"y_t = c + \sum_{i=1}^{p} A_i y_{t-i} + u_t \qquad (3.9)")
+        with r2:
+            st.latex(r"\mathrm{AIC}\left(p\right) = \ln\left|\hat{\Sigma}_u\left(p\right)\right| + \frac{2pK^{2}}{T} \qquad (3.10)")
+        with r3:
+            st.latex(r"H_0: a_{jk,1} = a_{jk,2} = \cdots = a_{jk,p} = 0 \qquad (3.11)")
+        st.markdown(f"<p class='catatan'>y berisi return IHSG, return kurs, dan perubahan BI-Rate (K = 3 variabel; "
+                    f"Sims, 1980). Lag p = {vr['lag_aic']} dipilih dengan AIC terkecil dari maksimal 10 lag "
+                    "(Akaike, 1974). Hipotesis nol Granger: semua koefisien lag variabel k pada persamaan j bernilai "
+                    "nol, artinya nilai lampau k tidak membantu meramal j (Granger, 1969). Ini bukan bukti "
+                    "sebab-akibat.</p>", unsafe_allow_html=True)
+        NAMA_V = {"ret_kurs": "Kurs USD/IDR", "ret_ihsg": "IHSG", "d_bi": "BI-Rate"}
+        rows = []
+        for k, g in vr["granger"].items():
+            a, b = [NAMA_V[s.strip()] for s in k.split("->")]
+            rows.append({"Arah hubungan": f"{a} → {b}", "Statistik F": g["F"],
+                         "Derajat bebas": f"({g['df'][0]}, {g['df'][1]})", "p": g["p_value"],
+                         "Kesimpulan (α = 0,05)": "Signifikan" if g["p_value"] < 0.05 else "Tidak signifikan"})
+        st.markdown(f"<p class='label'>Tabel 4.8 Uji kausalitas Granger dalam model VAR({vr['lag_aic']})</p>",
+                    unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
+            "Statistik F": st.column_config.NumberColumn(format="%.3f"),
+            "p": st.column_config.NumberColumn(format="%.4f")})
+        st.markdown("<p class='catatan'>Kurs dan BI-Rate tidak menyebabkan-Granger IHSG. Yang signifikan justru "
+                    "arah sebaliknya, IHSG → kurs: JISDOR ditetapkan pagi hari sebelum perdagangan saham selesai, "
+                    "sehingga gerak IHSG hari ini baru tercermin pada JISDOR esok hari.</p>", unsafe_allow_html=True)
+
+        # --- Impulse response (Gambar 4.6) ---
+        hari_irf = list(range(vr["irf_hari"] + 1))
+        fr = go.Figure()
+        for k, warna, nama_g in [("ret_kurs", C_KURS, "Guncangan kurs USD/IDR"), ("d_bi", C_BI, "Guncangan BI-Rate")]:
+            r = vr["irf_ihsg"][k]
+            fr.add_trace(go.Scatter(x=hari_irf + hari_irf[::-1], y=r["hi"] + r["lo"][::-1], fill="toself",
+                                    fillcolor=warna, opacity=0.15, line=dict(width=0), hoverinfo="skip",
+                                    showlegend=False, legendgroup=k))
+            fr.add_trace(go.Scatter(x=hari_irf, y=r["irf"], mode="lines+markers", name=nama_g, legendgroup=k,
+                                    line=dict(color=warna, width=2), marker=dict(size=6),
+                                    customdata=np.column_stack([r["lo"], r["hi"]]),
+                                    hovertemplate="hari %{x}: %{y:+.3f} poin %<br>selang 95% %{customdata[0]:+.3f} "
+                                                  "s.d. %{customdata[1]:+.3f}<extra></extra>"))
+        fr.add_hline(y=0, line_color=INK, line_width=1)
+        fr.update_layout(**layout_dasar(height=340, hovermode="closest",
+                                        title=dict(text=f"Gambar 4.6 Impulse response return IHSG dari VAR({vr['lag_aic']}) "
+                                                        "terhadap guncangan satu simpangan baku"),
+                                        xaxis=dict(title="Hari bursa setelah guncangan", dtick=1),
+                                        yaxis=dict(title="Respons return IHSG (poin %)")))
+        st.plotly_chart(fr, width="stretch")
+        ik, ib = vr["irf_ihsg"]["ret_kurs"], vr["irf_ihsg"]["d_bi"]
+        st.markdown(f"<p class='catatan'>Pita = selang kepercayaan 95% (Monte Carlo, 500 ulangan; urutan Cholesky "
+                    f"{', '.join(NAMA_V[x] for x in vr['urutan_cholesky'])}). Guncangan kurs menurunkan return IHSG "
+                    f"{angka_id(ik['irf'][0], 2)} poin persen pada hari yang sama (selang {angka_id(ik['lo'][0], 2)} s.d. "
+                    f"{angka_id(ik['hi'][0], 2)}), lalu kembali ke sekitar nol mulai hari berikutnya. Respons terhadap "
+                    f"BI-Rate tidak signifikan sejak hari pertama (selang {angka_id(ib['lo'][0], 2)} s.d. "
+                    f"{angka_id(ib['hi'][0], 2)}).</p>", unsafe_allow_html=True)
+
+        # --- 3. Studi peristiwa RDG (Pers. 3.12-3.13, Tabel 4.9, Gambar 4.7) ---
+        es = eko["event_study"]
+        rk = es["ringkas"]
+        st.markdown("**3. Reaksi IHSG di sekitar keputusan RDG Bank Indonesia (studi peristiwa)**")
+        s1, s2 = st.columns(2)
+        with s1:
+            st.latex(r"\mathrm{CAR}_e = \sum_{\tau=\tau_1}^{\tau_2}\left(R_{e,\tau} - \bar{R}_e\right) \qquad (3.12)")
+        with s2:
+            st.latex(r"Z = \frac{1}{\sqrt{N}}\sum_{e=1}^{N}\frac{\mathrm{CAR}_e}{s_e\sqrt{\tau_2 - \tau_1 + 1}} \qquad (3.13)")
+        st.markdown(f"<p class='catatan'>Return normal R̄ dan simpangan baku s setiap keputusan e ditaksir dari hari "
+                    f"bursa ke {es['estimasi'][0]} s.d. {es['estimasi'][1]} sebelum RDG (model rata-rata konstan; "
+                    "Brown &amp; Warner, 1985). Z adalah uji CAR terstandar (Patell, 1976). Dari 72 keputusan, "
+                    f"{rk['semua']['n']} memiliki jendela estimasi lengkap.</p>", unsafe_allow_html=True)
+        LABEL_J = {"naik": "BI-Rate naik", "turun": "BI-Rate turun", "tetap": "BI-Rate tetap", "semua": "Semua keputusan"}
+        JENDELA = ["[0]", "[-1,+1]", "[0,+5]"]
+        rows = [{"Jenis keputusan": f"{LABEL_J[j]} (n = {r['n']})", "Jendela": w, "Rata-rata CAR (%)": r[w]["car_mean"],
+                 "p uji t": r[w]["p_value"], "p uji Z (SCAR)": r[w]["p_scar"]}
+                for j, r in rk.items() for w in JENDELA]
+        st.markdown("<p class='label'>Tabel 4.9 Rata-rata CAR IHSG di sekitar keputusan RDG Bank Indonesia</p>",
+                    unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
+            "Rata-rata CAR (%)": st.column_config.NumberColumn(format="%+.3f"),
+            "p uji t": st.column_config.NumberColumn(format="%.3f"),
+            "p uji Z (SCAR)": st.column_config.NumberColumn(format="%.3f")})
+
+        from scipy.stats import t as stats_t
+        ev = pd.DataFrame(es["kejadian"])
+        fe = go.Figure()
+        for j, warna in [("naik", C_TURUN), ("tetap", SUBTLE), ("turun", C_NAIK)]:
+            sub = ev[ev["jenis"] == j]
+            rata = [sub[f"CAR {w}"].mean() for w in JENDELA]
+            ci = [float(stats_t.ppf(0.975, len(sub) - 1) * sub[f"CAR {w}"].std(ddof=1) / np.sqrt(len(sub)))
+                  for w in JENDELA]
+            fe.add_trace(go.Bar(x=[f"Jendela {w}" for w in JENDELA], y=rata, name=f"{LABEL_J[j]} (n = {len(sub)})",
+                                marker_color=warna, error_y=dict(type="data", array=ci, color=MUTED, thickness=1),
+                                hovertemplate="%{x}: CAR %{y:+.2f}% ± %{error_y.array:.2f}<extra></extra>"))
+        fe.add_hline(y=0, line_color=INK, line_width=1)
+        fe.update_layout(**layout_dasar(barmode="group", height=340, hovermode="closest",
+                                        title=dict(text="Gambar 4.7 Cumulative abnormal return IHSG di sekitar keputusan RDG"),
+                                        yaxis=dict(title="CAR IHSG (%)")))
+        st.plotly_chart(fe, width="stretch")
+        n_es = len(rows) * 2
+        batas_es = 0.05 / n_es
+        lolos_05 = [f"{r['Jenis keputusan']} {r['Jendela']} ({u})" for r in rows
+                    for u, kol in (("uji t", "p uji t"), ("uji Z", "p uji Z (SCAR)")) if r[kol] < 0.05]
+        lolos_bf = [r for r in rows if min(r["p uji t"], r["p uji Z (SCAR)"]) < batas_es]
+        st.markdown(f"<p class='catatan'>Garis galat = selang kepercayaan 95%. Dari {n_es} pengujian, "
+                    f"{len(lolos_05)} memiliki p &lt; 0,05: {'; '.join(lolos_05) or 'tidak ada'}. "
+                    f"{'Tidak ada' if not lolos_bf else len(lolos_bf)} yang lolos koreksi Bonferroni "
+                    f"(0,05/{n_es} ≈ {angka_id(batas_es, 4)}; Dunn, 1961). {es['catatan']}</p>",
                     unsafe_allow_html=True)
 
 # ===========================================================================
@@ -857,6 +988,16 @@ with tab_sim:
                     f"gerak besok {angka_id(lv['vs_besar_gerak']['rho'], 2)}, tetapi dengan arah besok "
                     f"{angka_id(lv['vs_arah']['rho'], 2)} (p {angka_id(lv['vs_arah']['p'], 2)}). Prediksi LSTM "
                     "mengikuti tingkat gejolak, bukan arah IHSG.</p>", unsafe_allow_html=True)
+                d1, d2 = st.columns(2)
+                with d1:
+                    st.latex(r"\rho = 1 - \frac{6\sum_{i=1}^{n} d_i^{2}}{n\left(n^{2} - 1\right)} \qquad (3.6)")
+                with d2:
+                    st.latex(r"\chi^{2} = \sum_{i}\sum_{j}\frac{\left(O_{ij} - E_{ij}\right)^2}{E_{ij}} \qquad (3.7)")
+                st.markdown(
+                    "<p class='catatan'>Korelasi peringkat Spearman (Spearman, 1904) dengan d = selisih peringkat "
+                    "pasangan pengamatan. Keterkaitan kuintil prediksi dengan kemunculan hari bergerak kuat diuji "
+                    f"dengan khi-kuadrat (Pearson, 1900): p = {lv['chi2_kuintil_kuat_p']:.1e}. Kuintil prediksi "
+                    "berkaitan dengan besarnya gerak IHSG, bukan arahnya.</p>", unsafe_allow_html=True)
 
 # ===========================================================================
 # TAB 7  REKAM JEJAK (forward test)

@@ -147,8 +147,11 @@ yang sama, tetapi tidak membantu meramal hari berikutnya. Ini konsisten dengan h
 2. Data pasar: grafik gabungan IHSG, BI-Rate, kurs JISDOR, dan Fed Funds Rate.
 3. Hubungan X dan Y: korelasi, kombinasi BI-Rate × kurs terhadap IHSG pada H0 dan H+1, teori vs data.
 4. Evaluasi model: tabel semua pembanding, uji Diebold-Mariano, keunggulan kumulatif, walk-forward.
-5. Kontribusi variabel: skenario M0-M4, horizon, permutation importance.
-6. Simulasi 70/30: pola kurs dan siklus BI-Rate terhadap kekuatan gerak IHSG, LSTM 70/30.
+5. Kontribusi variabel: skenario M0-M4, horizon, permutation importance (Pers. 3.8), dan Analisis Ekonometrika
+   Pelengkap (Subbab 4.6): OLS Newey-West (Pers. 3.4-3.5, Gambar 4.5), VAR/AIC/Granger (Pers. 3.9-3.11, Tabel 4.8),
+   impulse response (Gambar 4.6), studi peristiwa RDG (Pers. 3.12-3.13, Tabel 4.9, Gambar 4.7).
+6. Simulasi 70/30: pola kurs dan siklus BI-Rate terhadap kekuatan gerak IHSG, LSTM 70/30, uji ketahanan
+   (Welch, Mann-Whitney, Bonferroni, Spearman Pers. 3.6, khi-kuadrat Pers. 3.7).
 7. Rekam jejak: log forward test harian.
 8. Metodologi: data, fitur, hyperparameter, metode uji beserta rujukan, batasan, status berkas.
 
