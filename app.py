@@ -4,8 +4,9 @@ app.py  --  Dashboard interaktif
 ANALISIS REAL-TIME BI-RATE DAN NILAI TUKAR RUPIAH TERHADAP DOLLAR AS
 MENGGUNAKAN LONG SHORT-TERM MEMORY (LSTM) UNTUK PREDIKSI IHSG
 
-Tampilan mengikuti DESIGN.md (IBM Carbon): kanvas putih, teks #161616, satu
-aksen biru, sudut persegi, IBM Plex Sans. Tema dasar ada di .streamlit/config.toml.
+Tampilan mengikuti DESIGN.md ("Laporan Moneter"): navy dan kertas sebagai dua
+warna utama, emas sebagai aksen, judul Source Serif 4, isi IBM Plex Sans.
+Tema dasar ada di .streamlit/config.toml.
 
 Jalankan:  streamlit run app.py
 """
@@ -27,31 +28,57 @@ st.set_page_config(page_title="Prediksi IHSG H+1 · LSTM", layout="wide",
                    initial_sidebar_state="collapsed")
 
 # ---------------------------------------------------------------------------
-# Warna (DESIGN.md). Satu warna per variabel, dipakai konsisten di semua grafik.
+# Warna (DESIGN.md "Laporan Moneter"): navy + kertas sebagai dua warna utama,
+# emas sebagai aksen. Satu warna per variabel, dipakai konsisten di semua grafik.
 # ---------------------------------------------------------------------------
-INK, MUTED, SUBTLE, HAIR, SURFACE = "#161616", "#525252", "#8c8c8c", "#e0e0e0", "#f4f4f4"
-BLUE = "#0f62fe"
-C_IHSG, C_BI, C_KURS, C_FED = INK, BLUE, "#9f1853", SUBTLE
-C_NAIK, C_TURUN = "#198038", "#da1e28"
+NAVY, PAPER, GOLD = "#0E2A47", "#F6F4EF", "#C98A1A"
+STEEL = "#4A7BA6"
+INK, MUTED, SUBTLE, HAIR, SURFACE = "#14233A", "#4F5B6B", "#8A94A3", "#DCD5C6", "#EDE8DD"
+GRID = "#E6E0D3"
+BLUE = GOLD                    # warna prediksi/model LSTM
+C_IHSG, C_BI, C_KURS, C_FED = NAVY, GOLD, STEEL, SUBTLE
+C_NAIK, C_TURUN = "#1F7A4D", "#B3261E"
 FONT = "IBM Plex Sans, sans-serif"
+SERIF = "'Source Serif 4', Georgia, serif"
 
 st.markdown(f"""
 <style>
-.block-container {{ padding-top: 2rem; max-width: 1320px; }}
-h1 {{ font-weight: 300; letter-spacing: 0; }}
-.stMarkdown p.eyebrow {{ font-size: 0.875rem; color: {MUTED}; letter-spacing: 0.16px; margin: 0 0 0.25rem 0; }}
-.stMarkdown p.judul {{ font-size: 2rem; font-weight: 300; line-height: 1.25; color: {INK}; margin: 0 0 0.5rem 0; max-width: 60ch; }}
-.stMarkdown p.meta {{ font-size: 0.875rem; color: {MUTED}; margin: 0 0 1.5rem 0; }}
-.stMarkdown p.angka-besar {{ font-size: 3.25rem; font-weight: 300; line-height: 1.1; color: {INK}; margin: 0; font-variant-numeric: tabular-nums; }}
+.block-container {{ padding-top: 1.5rem; max-width: 1320px; }}
+::selection {{ background: {GOLD}; color: {NAVY}; }}
+:focus-visible {{ outline: 2px solid {GOLD} !important; outline-offset: 2px; }}
+* {{ scrollbar-color: {SUBTLE} {SURFACE}; }}
+h1, h2, h3 {{ font-family: {SERIF}; color: {NAVY}; letter-spacing: -0.01em; }}
+h2, h3 {{ padding-top: 1.25rem !important; }}
+.kepala {{ background: {NAVY}; color: {PAPER}; padding: 1.75rem 2rem 1.5rem 2rem; margin: 0 0 1.5rem 0;
+          border-bottom: 3px solid {GOLD}; }}
+.kepala .judul {{ font-family: {SERIF}; font-size: 1.9rem; font-weight: 600; line-height: 1.25; color: {PAPER};
+                 margin: 0 0 0.75rem 0; max-width: 58ch; text-wrap: balance; }}
+.kepala .meta {{ font-size: 0.875rem; color: #C9D3DF; margin: 0; letter-spacing: 0.16px; }}
+.kepala .meta b {{ color: {GOLD}; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.stMarkdown p.angka-besar {{ font-family: {SERIF}; font-size: 3.5rem; font-weight: 600; line-height: 1.05; color: {NAVY};
+                            margin: 0; font-variant-numeric: tabular-nums lining-nums; }}
 .stMarkdown p.label {{ font-size: 0.875rem; color: {MUTED}; letter-spacing: 0.16px; margin: 0 0 0.25rem 0; }}
 .stMarkdown .naik {{ color: {C_NAIK}; }}
 .stMarkdown .turun {{ color: {C_TURUN}; }}
-.stMarkdown .catatan, .stMarkdown p.catatan {{ font-size: 0.875rem; color: {MUTED}; line-height: 1.5; max-width: 85ch; }}
+.stMarkdown .catatan, .stMarkdown p.catatan {{ font-size: 0.875rem; color: {MUTED}; line-height: 1.55; max-width: 85ch; }}
+.stMarkdown a {{ color: {NAVY}; text-underline-offset: 3px; text-decoration-color: {GOLD}; }}
+div[data-testid="stTabs"] [data-baseweb="tab-list"] {{ gap: 0.25rem; border-bottom: 1px solid {HAIR}; }}
+div[data-testid="stTabs"] button p {{ font-size: 0.95rem; color: {MUTED}; }}
+div[data-testid="stTabs"] button[aria-selected="true"] p {{ color: {NAVY}; font-weight: 600; }}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{ background-color: {GOLD}; height: 3px; }}
+div[data-testid="stMetric"] {{ background: #FFFFFF; border: 1px solid {HAIR}; padding: 0.75rem 1rem; }}
+div[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; color: {NAVY}; }}
+div[data-testid="stVerticalBlockBorderWrapper"] {{ background: #FFFFFF; }}
+div[data-testid="stPlotlyChart"], div[data-testid="stDataFrame"] {{ background: #FFFFFF; border: 1px solid {HAIR}; padding: 0.5rem; }}
+.stButton button[kind="primary"], .stFormSubmitButton button[kind="primaryFormSubmit"] {{
+  background: {NAVY}; border-color: {NAVY}; color: {PAPER}; }}
+.stButton button[kind="primary"]:hover, .stFormSubmitButton button[kind="primaryFormSubmit"]:hover {{
+  background: #18395E; border-color: {GOLD}; }}
 @media (max-width: 640px) {{
-  .stMarkdown p.judul {{ font-size: 1.5rem; }}
+  .kepala {{ padding: 1.25rem 1rem; }}
+  .kepala .judul {{ font-size: 1.35rem; }}
   .stMarkdown p.angka-besar {{ font-size: 2.5rem; }}
 }}
-div[data-testid="stTabs"] button p {{ font-size: 0.95rem; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -61,11 +88,12 @@ def layout_dasar(**kw) -> dict:
     base = dict(
         template="plotly_white", font=dict(family=FONT, color=INK, size=13),
         paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", hovermode="x unified",
-        margin=dict(l=10, r=10, t=40, b=10),
+        margin=dict(l=10, r=10, t=44, b=10),
         legend=dict(orientation="h", y=1.08, x=0, bgcolor="rgba(0,0,0,0)"),
-        xaxis=dict(gridcolor=SURFACE, linecolor=HAIR, showline=True),
-        yaxis=dict(gridcolor=SURFACE, linecolor=HAIR, zerolinecolor=HAIR),
-        title=dict(font=dict(size=15, color=INK), x=0, xanchor="left"),
+        xaxis=dict(gridcolor=GRID, linecolor=HAIR, showline=True),
+        yaxis=dict(gridcolor=GRID, linecolor=HAIR, zerolinecolor=HAIR),
+        title=dict(font=dict(family=SERIF, size=16, color=NAVY), x=0, xanchor="left"),
+        hoverlabel=dict(bgcolor=NAVY, font=dict(family=FONT, color=PAPER), bordercolor=GOLD),
     )
     for k, v in kw.items():
         if isinstance(v, dict) and isinstance(base.get(k), dict):
@@ -159,10 +187,10 @@ NAIF = "Naif (besok = hari ini)"
 # ---------------------------------------------------------------------------
 # Kepala halaman
 # ---------------------------------------------------------------------------
-st.markdown(f"<p class='eyebrow'>Skripsi · Prediksi IHSG hari bursa berikutnya</p>"
-            f"<p class='judul'>{JUDUL}</p>"
-            f"<p class='meta'>Data pasar terakhir: {tgl(last['date'])} · "
-            f"{len(df):,} hari bursa sejak {BULAN[df['date'].min().month - 1]} {df['date'].min().year}</p>",
+st.markdown(f"<div class='kepala'><p class='judul'>{JUDUL}</p>"
+            f"<p class='meta'>Prediksi IHSG hari bursa berikutnya · data pasar terakhir <b>{tgl(last['date'])}</b> · "
+            f"<b>{angka_id(len(df), 0)}</b> hari bursa sejak {BULAN[df['date'].min().month - 1]} "
+            f"{df['date'].min().year}</p></div>",
             unsafe_allow_html=True)
 
 tab_pred, tab_data, tab_xy, tab_eval, tab_kontrib, tab_sim, tab_log, tab_met = st.tabs(
@@ -374,7 +402,7 @@ with tab_xy:
     with ca:
         cm = vals.corr()
         hm = go.Figure(go.Heatmap(z=cm.values, x=cm.columns, y=cm.index, zmin=-1, zmax=1,
-                                  colorscale=[[0, C_TURUN], [0.5, "#ffffff"], [1, BLUE]],
+                                  colorscale=[[0, C_TURUN], [0.5, "#ffffff"], [1, NAVY]],
                                   text=cm.round(2).values, texttemplate="%{text}",
                                   colorbar=dict(title="r", thickness=10)))
         hm.update_layout(**layout_dasar(height=380, title=dict(text="Matriks korelasi Pearson"),

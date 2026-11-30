@@ -155,7 +155,8 @@ yang sama, tetapi tidak membantu meramal hari berikutnya. Ini konsisten dengan h
 7. Rekam jejak: log forward test harian.
 8. Metodologi: data, fitur, hyperparameter, metode uji beserta rujukan, batasan, status berkas.
 
-Tampilan mengikuti `DESIGN.md` (IBM Carbon); tema ada di `.streamlit/config.toml`.
+Tampilan mengikuti `DESIGN.md` ("Laporan Moneter"): navy #0E2A47 dan kertas #F6F4EF sebagai dua warna utama, emas
+#C98A1A sebagai aksen. Tema ada di `.streamlit/config.toml`. Grafik PNG untuk naskah (`figures.py`) tidak ikut berubah.
 
 ## Berkas
 
@@ -171,8 +172,9 @@ Tampilan mengikuti `DESIGN.md` (IBM Carbon); tema ada di `.streamlit/config.toml
 
 ## Skill agen AI (folder `.opencode/skills/`)
 
-antislop, antislop-ui, antislop-copywriting, antislop-code, antislop-human, antislop-layoutmobile, ui-ux-pro-max.
-Arah desain: `DESIGN.md` (IBM Carbon, dari voltagent/awesome-design-md).
+antislop, antislop-ui, antislop-copywriting, antislop-code, antislop-human, antislop-layoutmobile, ui-ux-pro-max,
+impeccable (pbakaus/impeccable, Apache 2.0), prettysites-web-builder (prettysites/web-builder, MIT).
+Arah desain: `DESIGN.md` ("Laporan Moneter", menggantikan gaya IBM Carbon sebelumnya).
 
 ## Batasan (Subbab 3.14, 4.9)
 

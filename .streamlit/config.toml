@@ -1,19 +1,22 @@
-# Tema mengikuti DESIGN.md (IBM Carbon): kanvas putih, teks #161616,
-# satu aksen biru #0f62fe, sudut persegi, IBM Plex Sans.
+# Tema mengikuti DESIGN.md ("Laporan Moneter"): navy #0E2A47 dan kertas #F6F4EF
+# sebagai dua warna utama, emas #C98A1A sebagai aksen. Judul Source Serif 4, isi IBM Plex Sans.
 [theme]
 base = "light"
-primaryColor = "#0f62fe"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f4f4f4"
-textColor = "#161616"
-borderColor = "#e0e0e0"
+primaryColor = "#0E2A47"
+backgroundColor = "#F6F4EF"
+secondaryBackgroundColor = "#EDE8DD"
+textColor = "#14233A"
+linkColor = "#0E2A47"
+borderColor = "#DCD5C6"
 showWidgetBorder = true
-baseRadius = "0px"
-buttonRadius = "0px"
+baseRadius = "2px"
+buttonRadius = "2px"
 font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600&display=swap, sans-serif"
+headingFont = "'Source Serif 4':https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap, serif"
 codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap, monospace"
-headingFontWeights = [300, 400, 400, 600, 600, 600]
-chartCategoricalColors = ["#161616", "#0f62fe", "#9f1853", "#8c8c8c", "#198038"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#0E2A47", "#C98A1A", "#4A7BA6", "#8A94A3", "#1F7A4D"]
+dataframeHeaderBackgroundColor = "#EDE8DD"
 
 [server]
 headless = true
