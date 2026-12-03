@@ -33,6 +33,7 @@ Perintah lain:
 | Eksperimen M0-M4, horizon, permutation importance | `.\.venv\Scripts\python.exe experiments.py` | 3.10-3.11, 4.5 |
 | OLS Newey-West, VAR/Granger, studi peristiwa RDG | `.\.venv\Scripts\python.exe econometrics.py` | 3.11, 4.6 |
 | Simulasi pola 70/30 | `.\.venv\Scripts\python.exe simulasi.py` (tanpa LSTM: `--tanpa-lstm`) | 3.11, 4.7 |
+| Perbandingan 80/20 vs 70/30 + uji volatilitas (tanpa latih ulang, beberapa detik) | `.\.venv\Scripts\python.exe perbandingan.py` | uji ketahanan 4.7 |
 | Prediksi H+1 lewat terminal | `.\.venv\Scripts\python.exe predict_realtime.py --bi-rate 6.25 --kurs 18300` | 3.12 |
 | Catat prediksi harian (forward test) | `.\.venv\Scripts\python.exe daily_update.py` | 3.12, 4.8 |
 | Jadwalkan otomatis Senin-Jumat 17:30 | `.\.venv\Scripts\python.exe daily_update.py --pasang-jadwal 17:30` | 3.12 |
@@ -162,7 +163,7 @@ Tampilan mengikuti `DESIGN.md` ("Laporan Moneter"): navy #0E2A47 dan kertas #F6F
 
     config.py  features.py  modeling.py  lstm_model.py
     fetch_ihsg.py  fetch_kurs.py  fetch_interest_rate.py  build_dataset.py
-    tune.py  train.py  evaluate_walkforward.py  experiments.py  econometrics.py  simulasi.py
+    tune.py  train.py  evaluate_walkforward.py  experiments.py  econometrics.py  simulasi.py  perbandingan.py
     predict_realtime.py  daily_update.py  analysis.py  figures.py  app.py  run_all.py
     data_bawaan/bi_rate.csv     BI-Rate asli, diverifikasi di bi.go.id
     model/                      metrics.json, tuning.json, walkforward.json, experiments.json,

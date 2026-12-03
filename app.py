@@ -180,6 +180,8 @@ m = load_json(config.METRICS_PATH)
 wf = load_json(config.WALKFORWARD_PATH)
 ex = load_json(config.EXPERIMENTS_PATH)
 sim = load_json(os.path.join(config.MODEL_DIR, "simulasi.json"))
+pbd = load_json(os.path.join(config.MODEL_DIR, "perbandingan_split.json"))
+PBD_HARIAN = os.path.join(config.MODEL_DIR, "perbandingan_harian.csv")
 eko = load_json(config.ECONOMETRICS_PATH)
 model_siap = os.path.exists(config.MODEL_PATH) and m is not None
 NAIF = "Naif (besok = hari ini)"
@@ -862,6 +864,18 @@ with tab_sim:
             f"{angka_id(lt['std'], 2)}%). Rata-rata hari turun ({angka_id(uj['rata_turun'], 2)}%) sedikit lebih "
             f"dalam daripada hari naik (+{angka_id(uj['rata_naik'], 2)}%), tetapi bedanya tidak signifikan "
             f"(p {angka_id(uj['asimetri_t']['pvalue'], 2)}).</p>", unsafe_allow_html=True)
+        with st.expander("Cara membaca grafik ini"):
+            st.markdown(
+                "- Setiap batang adalah 100% hari bursa pada satu bagian data. Warnanya membagi hari menurut "
+                "perubahan IHSG: merah tua turun kuat, merah muda turun lemah, abu-abu datar, hijau muda naik "
+                "lemah, hijau tua naik kuat.\n"
+                "- Bandingkan lebar **ujung kiri dan kanan** kedua batang. Ujung yang lebih lebar di batang uji "
+                "berarti hari bergerak kuat lebih sering di masa uji.\n"
+                "- Inilah dampak data runtun waktu: karena dipotong menurut tanggal, model belajar di pasar yang "
+                "relatif tenang lalu dinilai di pasar yang jauh lebih bergejolak. Kelas tidak diseimbangkan "
+                "karena mengubah proporsi berarti mengubah kenyataan pasar.\n"
+                "- Ambang ±1% dan ±0,25% ditetapkan sebelum analisis. Tabel sensitivitas di Bagian 5 menunjukkan "
+                "kesimpulan tetap sama dengan ambang lain.")
 
         st.subheader("2. Kondisi BI-Rate dan kurs: apa yang terjadi pada IHSG?")
         hari_pilih = st.radio("Lihat IHSG pada", ["H0 (hari yang sama)", "H+1 (hari bursa berikutnya)"],
@@ -904,6 +918,18 @@ with tab_sim:
         st.markdown("<p class='catatan'>Siklus pengetatan = keputusan RDG terakhir menaikkan BI-Rate; pelonggaran = "
                     "menurunkan. Rata = rata-rata perubahan IHSG (%) pada kelompok hari itu. Uji: t-test Welch "
                     "terhadap hari lainnya.</p>", unsafe_allow_html=True)
+        with st.expander("Cara membaca tabel ini"):
+            st.markdown(
+                "- Satu baris = satu kondisi, misalnya *kurs naik (rupiah melemah)* berarti JISDOR naik lebih dari "
+                "0,25% pada hari itu.\n"
+                "- **n** adalah jumlah hari dengan kondisi tersebut. **Rata** adalah rata-rata perubahan IHSG pada "
+                "hari-hari itu (H0) atau pada hari bursa sesudahnya (H+1). Kolom naik/turun kuat adalah porsi hari "
+                "bergerak kuat di kelompok itu.\n"
+                "- Baca dari kiri ke kanan: pola dicari di data latih, lalu dicek ulang di data uji. Kolom "
+                "**Hasil** baru bernilai *Terbukti* bila signifikan di latih **dan** berulang dengan arah sama "
+                "serta signifikan di data uji. Ini mencegah pola kebetulan dianggap temuan.\n"
+                "- Pilihan H0/H+1 di atas tabel membedakan *bergerak bersama* (H0) dari *memberi petunjuk untuk "
+                "besok* (H+1). Hanya H+1 yang berguna untuk prediksi.")
 
         st.subheader("3. Apakah gerak kuat berlanjut besok?")
         lj = sim["lanjutan"]
@@ -924,6 +950,14 @@ with tab_sim:
             "maupun data uji. Naik kuat hari ini tidak berarti naik lagi besok, dan turun kuat tidak berarti "
             "berbalik naik." if not sig else f"Kelas dengan beda signifikan: {', '.join(sorted(set(sig)))}.")
             + "</p>", unsafe_allow_html=True)
+        with st.expander("Cara membaca grafik ini"):
+            st.markdown(
+                "- Sumbu X adalah kelas IHSG **hari ini**, sumbu Y rata-rata perubahan IHSG **besok** untuk "
+                "hari-hari di kelas itu. Abu-abu = data latih, emas = data uji.\n"
+                "- Bila ada momentum, batang naik kuat akan tinggi positif. Bila ada pembalikan, batang turun kuat "
+                "akan positif dan naik kuat negatif.\n"
+                "- Perhatikan skala sumbu Y: semua batang hanya sepersekian persen, jauh lebih kecil dari gerak "
+                "harian IHSG (sekitar 1%), dan arahnya tidak konsisten antara latih dan uji.")
 
         if "lstm" in sim:
             L = sim["lstm"]
@@ -945,6 +979,81 @@ with tab_sim:
                     "Arah benar (%)": st.column_config.NumberColumn(format="%.1f"),
                     "p arah (PT)": st.column_config.NumberColumn(format="%.3f"),
                     "p DM vs naif": st.column_config.NumberColumn(format="%.3f")})
+            grid = {(g["sequence_length"], g["hidden_size"]): g["val_loss"] for g in hp["grid"]}
+            lain = 32 if hp["hidden_size"] == 16 else 16
+            if (hp["sequence_length"], lain) in grid:
+                st.markdown(
+                    f"<p class='catatan'>Simulasi memakai {hp['hidden_size']} unit, model utama {config.HIDDEN_SIZE} "
+                    f"unit, karena masing-masing dipilih dari loss validasinya sendiri. Di grid simulasi, loss "
+                    f"validasi {hp['hidden_size']} unit ({angka_id(grid[(hp['sequence_length'], hp['hidden_size'])], 4)}) "
+                    f"dan {lain} unit ({angka_id(grid[(hp['sequence_length'], lain)], 4)}) hampir sama, jadi "
+                    "perbedaan ini tidak mengubah kesimpulan.</p>", unsafe_allow_html=True)
+
+            if os.path.exists(PBD_HARIAN):
+                ph = pd.read_csv(PBD_HARIAN, parse_dates=["tanggal_h1"])
+                ph = ph[ph["pembagian"] == "70/30"]
+                skala = st.radio("Grafik prediksi vs aktual dalam", ["Perubahan harian (%)", "Level IHSG (poin)"],
+                                 horizontal=True, key="sim_skala")
+                fa = go.Figure()
+                if skala.startswith("Perubahan"):
+                    fa.add_trace(go.Scatter(x=ph["tanggal_h1"], y=ph["aktual_pct"], name="IHSG aktual",
+                                            line=dict(color=C_IHSG, width=1),
+                                            hovertemplate="aktual %{y:+.2f}%<extra></extra>"))
+                    fa.add_trace(go.Scatter(x=ph["tanggal_h1"], y=ph["prediksi_pct"], name="Prediksi LSTM",
+                                            line=dict(color=BLUE, width=2),
+                                            hovertemplate="prediksi %{y:+.3f}%<extra></extra>"))
+                    fa.add_hline(y=0, line_color=SUBTLE, line_width=1)
+                    judul_y = "Perubahan IHSG H+1 (%)"
+                else:
+                    fa.add_trace(go.Scatter(x=ph["tanggal_h1"], y=ph["ihsg_aktual"], name="IHSG aktual",
+                                            line=dict(color=C_IHSG, width=1.5),
+                                            hovertemplate="aktual %{y:,.0f}<extra></extra>"))
+                    fa.add_trace(go.Scatter(x=ph["tanggal_h1"], y=ph["ihsg_prediksi"], name="Prediksi LSTM",
+                                            line=dict(color=BLUE, width=1.5, dash="dot"),
+                                            hovertemplate="prediksi %{y:,.0f}<extra></extra>"))
+                    judul_y = "IHSG (poin)"
+                fa.update_layout(**layout_dasar(height=340, title=dict(
+                    text="Prediksi LSTM vs IHSG aktual di 30% data uji"), yaxis=dict(title=judul_y)))
+                st.plotly_chart(fa, width="stretch")
+                st.markdown(
+                    f"<p class='catatan'>Perubahan aktual bergerak antara {angka_id(ph['aktual_pct'].min(), 1)}% dan "
+                    f"+{angka_id(ph['aktual_pct'].max(), 1)}%, sedangkan prediksi LSTM hanya antara "
+                    f"{angka_id(ph['prediksi_pct'].min(), 3)}% dan +{angka_id(ph['prediksi_pct'].max(), 3)}%. Pada "
+                    "skala level kedua garis tampak berimpit karena prediksi hampir sama dengan IHSG hari "
+                    "sebelumnya.</p>", unsafe_allow_html=True)
+                with st.expander("Cara membaca grafik ini"):
+                    st.markdown(
+                        "- Setiap titik adalah satu hari di data uji. Garis navy adalah IHSG yang benar-benar "
+                        "terjadi, garis emas adalah prediksi LSTM yang dibuat sehari sebelumnya.\n"
+                        "- **Skala perubahan harian** memperlihatkan inti masalah: garis emas hampir rata di sekitar "
+                        "nol, sedangkan garis navy naik turun tajam. Model tidak menebak besar dan arah gerak harian.\n"
+                        "- **Skala level** sering menyesatkan: garis prediksi tampak sangat dekat dengan aktual, "
+                        "padahal itu hanya karena prediksi ≈ IHSG kemarin (model naif juga terlihat sedekat ini). "
+                        "Karena itu penilaian memakai pembanding naif dan uji Diebold-Mariano, bukan kesan visual.\n"
+                        "- Prediksi yang hampir nol adalah perilaku wajar model yang meminimalkan MSE ketika arah "
+                        "tidak bisa ditebak: menebak mendekati rata-rata memberi galat kuadrat terkecil.")
+
+                fv = go.Figure()
+                fv.add_trace(go.Scatter(x=ph["tanggal_h1"], y=ph["vol20"], name="Volatilitas 20 hari (sumbu kiri)",
+                                        line=dict(color=STEEL, width=1.5),
+                                        hovertemplate="volatilitas %{y:.2f}%<extra></extra>"))
+                fv.add_trace(go.Scatter(x=ph["tanggal_h1"], y=ph["prediksi_pct"], name="Prediksi LSTM (sumbu kanan)",
+                                        line=dict(color=BLUE, width=1.5), yaxis="y2",
+                                        hovertemplate="prediksi %{y:+.3f}%<extra></extra>"))
+                fv.update_layout(**layout_dasar(height=320, title=dict(
+                    text="Prediksi LSTM mengikuti tingkat gejolak pasar"),
+                    yaxis=dict(title="Rata-rata |perubahan| 20 hari (%)"),
+                    yaxis2=dict(title="Prediksi LSTM (%)", overlaying="y", side="right", showgrid=False)))
+                st.plotly_chart(fv, width="stretch")
+                with st.expander("Cara membaca grafik ini"):
+                    st.markdown(
+                        "- Garis biru baja adalah volatilitas: rata-rata besar perubahan harian IHSG (tanpa tanda) "
+                        "selama 20 hari bursa terakhir, yang sudah diketahui saat prediksi dibuat.\n"
+                        "- Garis emas adalah prediksi LSTM pada sumbu kanan. Skalanya jauh lebih kecil, jadi yang "
+                        "dibandingkan adalah **bentuk naik-turunnya**, bukan besarnya.\n"
+                        "- Bila kedua garis naik dan turun bersamaan, prediksi LSTM lebih banyak mencerminkan seberapa "
+                        "ramai pasar daripada arah IHSG besok. Ukurannya korelasi Spearman di Bagian 5, dan "
+                        "uji apakah ini informasi baru ada di Bagian 7.")
 
             c1, c2 = st.columns(2)
             with c1:
@@ -965,6 +1074,16 @@ with tab_sim:
                     f"kuintil 1: {angka_id(kq['naik_kuat'].iloc[0], 0)}% dan {angka_id(kq['turun_kuat'].iloc[0], 0)}%). "
                     "Prediksi LSTM lebih mencerminkan pasar yang sedang bergejolak daripada arah IHSG.</p>",
                     unsafe_allow_html=True)
+                with st.expander("Cara membaca grafik ini"):
+                    st.markdown(
+                        "- Hari data uji diurutkan dari prediksi LSTM paling kecil sampai paling besar, lalu dibagi "
+                        "lima kelompok sama besar (kuintil).\n"
+                        "- Untuk tiap kelompok dihitung berapa persen harinya yang besoknya naik kuat (hijau) dan "
+                        "turun kuat (merah).\n"
+                        "- Model yang membaca **arah** akan memberi pola gunting: hijau naik dan merah turun dari "
+                        "kuintil 1 ke 5. Model yang membaca **gejolak** memberi hijau dan merah naik bersama.\n"
+                        "- Uji khi-kuadrat di Bagian 5 menilai apakah perbedaan antarkuintil ini lebih besar dari "
+                        "kebetulan.")
             with c2:
                 kp = L["kelas_prediksi_pct"]
                 st.markdown("<p class='label'>Kelas yang diprediksi LSTM di data uji</p>", unsafe_allow_html=True)
@@ -1026,6 +1145,114 @@ with tab_sim:
                     "pasangan pengamatan. Keterkaitan kuintil prediksi dengan kemunculan hari bergerak kuat diuji "
                     f"dengan khi-kuadrat (Pearson, 1900): p = {lv['chi2_kuintil_kuat_p']:.1e}. Kuintil prediksi "
                     "berkaitan dengan besarnya gerak IHSG, bukan arahnya.</p>", unsafe_allow_html=True)
+
+        if pbd is not None:
+            st.subheader("6. Perbandingan pembagian 80/20 dan 70/30")
+            st.markdown(
+                "<p class='catatan'>Uji ketahanan, bukan pemilihan. Pembagian data tidak boleh dipilih dari "
+                "hasil di data uji, karena itu sama dengan menyetel model memakai data uji. Model utama tetap "
+                "80/20 (Subbab 4.3); tabel ini hanya memeriksa apakah kesimpulan berubah bila porsi latih "
+                "dikurangi.</p>", unsafe_allow_html=True)
+            pb = pbd["pembagian"]
+
+            def _baris(k, v):
+                return {"Pembagian": k, "Latih / validasi (seq)": f"{v['n_latih']} / {v['n_validasi']}",
+                        "Periode uji (H+1)": f"{tgl(v['mulai'], singkat=True)} s.d. {tgl(v['akhir'], singkat=True)}",
+                        "Hari uji": v["n"], "L / unit": f"{v['sequence_length']} / {v['hidden_size']}",
+                        "Gejolak uji (%)": v["std_aktual_pct"], "RMSE LSTM": v["rmse"], "RMSE naif": v["rmse_naif"],
+                        "p DM vs naif": v["dm_vs_naif"]["p_value"], "Arah benar (%)": v["arah_benar"],
+                        "p arah (PT)": v["pt"]["p_value"], "R² OOS": v["r2_oos"]}
+            fmt_pb = {"Gejolak uji (%)": st.column_config.NumberColumn(format="%.2f"),
+                      "RMSE LSTM": st.column_config.NumberColumn(format="%.2f"),
+                      "RMSE naif": st.column_config.NumberColumn(format="%.2f"),
+                      "p DM vs naif": st.column_config.NumberColumn(format="%.3f"),
+                      "Arah benar (%)": st.column_config.NumberColumn(format="%.1f"),
+                      "p arah (PT)": st.column_config.NumberColumn(format="%.3f"),
+                      "R² OOS": st.column_config.NumberColumn(format="%.4f")}
+            st.markdown("<p class='label'>a. Masing-masing di data ujinya sendiri</p>", unsafe_allow_html=True)
+            st.dataframe(pd.DataFrame([_baris(k, v) for k, v in pb.items()]), hide_index=True, width="stretch",
+                         column_config=fmt_pb)
+            hs = pbd["hari_sama"]
+            st.markdown(f"<p class='label'>b. Pada {hs['n']} hari uji yang sama (irisan kedua data uji)</p>",
+                        unsafe_allow_html=True)
+            st.dataframe(pd.DataFrame([{k2: v2 for k2, v2 in _baris(k, {**pb[k], **hs[k]}).items()
+                                        if k2 not in ("Latih / validasi (seq)", "L / unit")}
+                                       for k in ("80/20", "70/30")]),
+                         hide_index=True, width="stretch", column_config=fmt_pb)
+            st.markdown(
+                f"<p class='catatan'>RMSE tabel a tidak bisa dibandingkan langsung karena periode ujinya berbeda: "
+                f"30% data uji juga mencakup Februari sampai September 2025. Tabel b menyamakan harinya. Di kedua "
+                f"pembagian LSTM setara dengan model naif (p DM {angka_id(hs['80/20']['dm_vs_naif']['p_value'], 3)} "
+                f"dan {angka_id(hs['70/30']['dm_vs_naif']['p_value'], 3)}), dan kedua LSTM tidak berbeda satu sama "
+                f"lain (p DM {angka_id(hs['dm_70_vs_80']['p_value'], 3)}). Kesimpulan Subbab 4.3 tidak bergantung "
+                "pada porsi pembagian.</p>", unsafe_allow_html=True)
+            with st.expander("Cara membaca perbandingan ini"):
+                st.markdown(
+                    "- **80/20**: lebih banyak data untuk belajar, data uji lebih pendek. **70/30**: data latih "
+                    "lebih sedikit, data uji lebih panjang sehingga penilaian mencakup lebih banyak kondisi pasar.\n"
+                    "- Kedua pembagian memakai data, fitur, scaler (di-fit hanya di bagian latih), early stopping, "
+                    "ensemble 5 seed, dan uji statistik yang sama. Jendela dan jumlah unit dipilih ulang dari "
+                    "validasi masing-masing.\n"
+                    "- Yang dicari bukan pembagian yang \"menang\", tetapi apakah kesimpulannya sama. Bila p DM vs "
+                    "naif di kedua baris di atas 0,05 dan arah benar tidak lebih baik dari acak, kesimpulan "
+                    "*LSTM setara dengan naif* kokoh terhadap pilihan pembagian.\n"
+                    "- Tanggal pada tabel adalah tanggal H+1, yaitu hari yang diprediksi.")
+
+            vt = pbd["volatilitas"]
+            st.subheader("7. Uji temuan volatilitas")
+            st.markdown(
+                "<p class='catatan'>Prediksi LSTM berkorelasi kuat dengan volatilitas 20 hari terakhir. Sebagian "
+                "korelasi itu wajar terjadi otomatis, karena volatilitas 10 hari (<code>vol_ihsg</code>) adalah "
+                "salah satu input model. Pertanyaan yang lebih ketat: apakah prediksi LSTM memberi informasi tentang "
+                "<b>besar</b> gerak IHSG besok yang belum terkandung dalam volatilitas 20 hari? Diuji dengan regresi "
+                f"OLS |perubahan IHSG H+1| terhadap volatilitas 20 hari, dengan dan tanpa prediksi LSTM, galat baku "
+                f"Newey-West {vt['hac_lag']} lag (Newey &amp; West, 1987).</p>", unsafe_allow_html=True)
+            st.latex(r"\left|R_{t+1}\right| = \beta_0 + \beta_1 V_t^{(20)} + \beta_2 \hat{r}_{t+1} + \varepsilon_t")
+            st.dataframe(pd.DataFrame([{
+                "Pembagian": k, "n": vt[k]["n"],
+                "ρ prediksi vs volatilitas": vt[k]["spearman"]["pred_vs_vol20"]["rho"],
+                "ρ prediksi vs arah besok": vt[k]["spearman"]["pred_vs_arah"]["rho"],
+                "R² hanya volatilitas": vt[k]["hanya_vol20"]["r2"],
+                "R² + prediksi LSTM": vt[k]["vol20_dan_pred"]["r2"],
+                "p prediksi LSTM": vt[k]["vol20_dan_pred"]["p"]["pred_pct"],
+                "p volatilitas": vt[k]["vol20_dan_pred"]["p"]["vol20"]} for k in ("80/20", "70/30")]),
+                hide_index=True, width="stretch", column_config={
+                    "ρ prediksi vs volatilitas": st.column_config.NumberColumn(format="%.2f"),
+                    "ρ prediksi vs arah besok": st.column_config.NumberColumn(format="%+.3f"),
+                    "R² hanya volatilitas": st.column_config.NumberColumn(format="%.4f"),
+                    "R² + prediksi LSTM": st.column_config.NumberColumn(format="%.4f"),
+                    "p prediksi LSTM": st.column_config.NumberColumn(format="%.4f"),
+                    "p volatilitas": st.column_config.NumberColumn(format="%.4f")})
+            sig = {k: vt[k]["vol20_dan_pred"]["p"]["pred_pct"] < 0.05 for k in ("80/20", "70/30")}
+            if all(sig.values()):
+                simpul = ("Di kedua pembagian prediksi LSTM menambah informasi tentang besar gerak besok di luar "
+                          "volatilitas 20 hari.")
+            elif any(sig.values()):
+                ya = [k for k, s in sig.items() if s][0]
+                tidak = [k for k, s in sig.items() if not s][0]
+                simpul = (f"Hasilnya tidak konsisten: pada {ya} prediksi LSTM menambah informasi (p "
+                          f"{angka_id(vt[ya]['vol20_dan_pred']['p']['pred_pct'], 4)}), tetapi pada {tidak} tidak (p "
+                          f"{angka_id(vt[tidak]['vol20_dan_pred']['p']['pred_pct'], 3)}). Karena tidak bertahan di "
+                          "kedua pembagian, temuan ini belum dapat disebut kokoh.")
+            else:
+                simpul = ("Di kedua pembagian prediksi LSTM tidak menambah informasi di luar volatilitas 20 hari.")
+            st.markdown(
+                "<p class='catatan'><b>Temuan utama simulasi:</b> prediksi LSTM tidak membaca arah IHSG (korelasi "
+                "dengan arah besok mendekati nol), melainkan mengikuti tingkat gejolak pasar. " + simpul +
+                " Seluruh daya jelas besar gerak besok tetap kecil (R² di bawah 0,07), dan model tidak dirancang "
+                "atau dilatih sebagai peramal volatilitas, sehingga temuan ini adalah diagnosis perilaku model, "
+                "bukan klaim kemampuan baru. Nilai praktisnya: prediksi LSTM yang menjauh dari nol dapat dibaca "
+                "sebagai tanda pasar sedang ramai, bukan sinyal beli atau jual.</p>", unsafe_allow_html=True)
+            with st.expander("Cara membaca uji ini"):
+                st.markdown(
+                    "- **ρ prediksi vs volatilitas** mendekati 1 berarti naik turunnya prediksi hampir sama dengan "
+                    "naik turunnya volatilitas.\n"
+                    "- **R² hanya volatilitas** adalah porsi variasi besar gerak besok yang dijelaskan volatilitas "
+                    "saja. Bila menambah prediksi LSTM menaikkan R² dan p prediksi LSTM < 0,05, prediksi membawa "
+                    "informasi baru.\n"
+                    "- Bila p volatilitas menjadi besar setelah prediksi dimasukkan, keduanya membawa informasi yang "
+                    "hampir sama (saling tumpang tindih), sehingga sulit dipisahkan.\n"
+                    "- Temuan baru disebut kokoh bila berlaku di **kedua** pembagian data.")
 
 # ===========================================================================
 # TAB 7  REKAM JEJAK (forward test)
@@ -1130,6 +1357,46 @@ Target: log return IHSG dari hari t ke t+1, lalu dikembalikan ke level:
     st.markdown("Model untuk prediksi H+1 di dashboard memakai bobot yang dibekukan setelah evaluasi dan tidak "
                 "dilatih ulang setiap hari, sehingga rekam jejak forward test tetap jujur.")
 
+    st.subheader("Arsitektur dan alur data LSTM")
+    st.graphviz_chart(f"""
+digraph G {{
+  rankdir=LR; bgcolor="transparent"; nodesep=0.35; ranksep=0.45;
+  node [shape=box, style="filled", fillcolor="#FFFFFF", color="{HAIR}", fontname="IBM Plex Sans", fontsize=11,
+        fontcolor="{INK}", margin="0.18,0.10"];
+  edge [color="{SUBTLE}", arrowsize=0.7];
+  data [label="Data harian\\nIHSG · JISDOR · BI-Rate"];
+  fitur [label="5 fitur per hari\\nret_ihsg · vol_ihsg · ret_kurs\\nd_bi · bi_rate"];
+  z [label="Standardisasi z-score\\n(μ, σ dari data latih saja)"];
+  jendela [label="Jendela {config.SEQUENCE_LENGTH} hari\\n{config.SEQUENCE_LENGTH} × 5 angka"];
+  lstm [label="Sel LSTM ({config.HIDDEN_SIZE} unit)\\nbaca hari 1 → {config.SEQUENCE_LENGTH}\\nforget · input · output gate",
+        fillcolor="{NAVY}", fontcolor="{PAPER}", color="{NAVY}"];
+  h [label="h_t terakhir\\n{config.HIDDEN_SIZE} angka"];
+  head [label="Dropout {config.DROPOUT}\\n+ lapisan linear"];
+  r [label="r̂(t+1)\\nreturn besok", fillcolor="{GOLD}", fontcolor="{NAVY}", color="{GOLD}"];
+  y [label="IHSG(t+1) =\\nIHSG(t) · e^r̂"];
+  ens [label="Rata-rata {len(config.SEEDS)} model\\n(seed berbeda)"];
+  data -> fitur -> z -> jendela -> lstm -> h -> head -> r -> ens -> y;
+}}
+""", width="stretch")
+    g1, g2, g3 = st.columns(3)
+    with g1:
+        st.latex(r"f_t = \sigma\left(W_f \left[h_{t-1}, x_t\right] + b_f\right)")
+        st.latex(r"i_t = \sigma\left(W_i \left[h_{t-1}, x_t\right] + b_i\right)")
+    with g2:
+        st.latex(r"\tilde{C}_t = \tanh\left(W_C \left[h_{t-1}, x_t\right] + b_C\right)")
+        st.latex(r"C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t")
+    with g3:
+        st.latex(r"o_t = \sigma\left(W_o \left[h_{t-1}, x_t\right] + b_o\right)")
+        st.latex(r"h_t = o_t \odot \tanh\left(C_t\right)")
+    st.markdown(
+        "<p class='catatan'>Persamaan (2.2) sampai (2.7) di naskah (Hochreiter &amp; Schmidhuber, 1997; Gers dkk., "
+        "2000). Untuk setiap hari di jendela: gerbang lupa <i>f</i> menentukan bagian memori lama yang dipertahankan, "
+        "gerbang masukan <i>i</i> dan kandidat <i>C̃</i> menentukan informasi baru yang ditambahkan, memori sel "
+        "<i>C</i> diperbarui, lalu gerbang keluaran <i>o</i> menentukan ringkasan <i>h</i>. Nilai σ antara 0 dan 1 "
+        "berfungsi seperti keran: 0 menutup, 1 membuka penuh. Bobot <i>W</i> dan <i>b</i> sama untuk setiap hari dan "
+        "dipelajari dengan Adam dari loss MSE; pelatihan berhenti saat loss validasi tidak membaik selama "
+        f"{config.PATIENCE} epoch.</p>", unsafe_allow_html=True)
+
     st.subheader("Metode pengujian dan rujukan (Subbab 3.10 dan 3.11)")
     st.markdown("""
 | Tujuan | Metode | Rujukan |
@@ -1145,6 +1412,7 @@ Target: log return IHSG dari hari t ke t+1, lalu dikembalikan ke level:
 | Reaksi terhadap RDG | studi peristiwa CAR dan uji Patell | Brown & Warner (1985); Patell (1976) |
 | Simulasi 70/30 | t-test Welch, Mann-Whitney, koreksi Bonferroni | Welch (1947); Mann & Whitney (1947); Dunn (1961) |
 | Diagnosis LSTM | korelasi Spearman, uji khi-kuadrat | Spearman (1904); Pearson (1900) |
+| Uji temuan volatilitas | OLS \\|return H+1\\| terhadap volatilitas 20 hari + prediksi, galat baku Newey-West | Newey & West (1987) |
 """)
 
     st.subheader("Hubungan teori (Subbab 2.1.5)")
@@ -1178,6 +1446,7 @@ tetapi tidak membantu meramal hari berikutnya; BI-Rate tidak signifikan pada dat
               ("Metrik evaluasi", config.METRICS_PATH), ("Walk-forward", config.WALKFORWARD_PATH),
               ("Eksperimen M0-M4", config.EXPERIMENTS_PATH), ("Ekonometrika", config.ECONOMETRICS_PATH),
               ("Simulasi 70/30", os.path.join(config.MODEL_DIR, "simulasi.json")),
+              ("Perbandingan 80/20 vs 70/30", os.path.join(config.MODEL_DIR, "perbandingan_split.json")),
               ("Log prediksi harian", config.PREDICTION_LOG)]
     st.dataframe(pd.DataFrame([{"Berkas": n, "Path": p, "Ada": "ya" if os.path.exists(p) else "belum"}
                                for n, p in berkas]), hide_index=True, width="stretch")
