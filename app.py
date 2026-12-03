@@ -182,6 +182,7 @@ ex = load_json(config.EXPERIMENTS_PATH)
 sim = load_json(os.path.join(config.MODEL_DIR, "simulasi.json"))
 pbd = load_json(os.path.join(config.MODEL_DIR, "perbandingan_split.json"))
 PBD_HARIAN = os.path.join(config.MODEL_DIR, "perbandingan_harian.csv")
+siml = load_json(os.path.join(config.MODEL_DIR, "simulasi_lstm.json"))
 eko = load_json(config.ECONOMETRICS_PATH)
 model_siap = os.path.exists(config.MODEL_PATH) and m is not None
 NAIF = "Naif (besok = hari ini)"
@@ -847,6 +848,44 @@ with tab_sim:
             "dan muncul lagi dengan arah sama serta signifikan di data uji.</p>", unsafe_allow_html=True)
 
         st.subheader("1. Seberapa kuat IHSG bergerak?")
+        if siml is not None:
+            st.markdown("<p class='catatan'><b>1a. Versi LSTM:</b> kelas IHSG besok (H+1) menurut prediksi LSTM 70/30 "
+                        "dibanding kelas yang benar-benar terjadi pada hari yang sama.</p>", unsafe_allow_html=True)
+            bl = siml["bagian"]
+            baris = [("Uji: prediksi LSTM", bl["uji"]["kelas_pred_pct"]), ("Uji: aktual", bl["uji"]["kelas_aktual_pct"]),
+                     ("Latih: prediksi LSTM (in-sample)", bl["latih"]["kelas_pred_pct"]),
+                     ("Latih: aktual", bl["latih"]["kelas_aktual_pct"])]
+            fkl = go.Figure()
+            for k in ps["kelas"]:
+                fkl.add_trace(go.Bar(y=[b for b, _ in baris], x=[v[k] for _, v in baris], name=k, orientation="h",
+                                     marker_color=KELAS_WARNA[k], hovertemplate=f"{k}: %{{x:.1f}}% hari<extra></extra>"))
+            fkl.update_layout(**layout_dasar(barmode="stack", height=300, hovermode="closest",
+                                             xaxis=dict(title="% hari bursa", range=[0, 100])))
+            st.plotly_chart(fkl, width="stretch")
+            bu, bt, kt = bl["uji"], bl["latih"], siml["keterulangan"]
+            st.markdown(
+                f"<p class='catatan'>Semua prediksi LSTM jatuh di kelas <b>datar</b>, baik di data latih "
+                f"({bt['n']} hari, in-sample) maupun data uji ({bu['n']} hari). Prediksi uji hanya bergerak antara "
+                f"{angka_id(bu['pred_min'], 3)}% dan +{angka_id(bu['pred_max'], 3)}% (simpangan baku "
+                f"{angka_id(bu['std_pred'], 3)}%), sedangkan IHSG aktual {angka_id(bu['std_aktual'], 2)}%. Model belajar "
+                "bahwa tebakan paling aman untuk meminimalkan galat kuadrat adalah mendekati nol. Prediksi uji dari "
+                f"pelatihan ulang sama dengan hasil tersimpan (selisih maks {kt['selisih_maks_pct']:.0e} poin %, "
+                f"{kt['n']} hari), jadi grafik ini dapat diulang.</p>", unsafe_allow_html=True)
+            with st.expander("Cara membaca grafik 1a"):
+                st.markdown(
+                    "- Setiap batang = 100% hari. Batang *aktual* diberi kelas dari perubahan IHSG besok yang benar-benar "
+                    "terjadi; batang *prediksi LSTM* diberi kelas dari angka yang ditebak LSTM untuk hari yang sama, "
+                    "dengan ambang yang sama (±1% dan ±0,25%).\n"
+                    "- Bila LSTM menangkap gerak kuat, batang prediksi akan punya ujung merah tua/hijau tua seperti "
+                    "batang aktual. Di sini batang prediksi seluruhnya abu-abu.\n"
+                    "- Hanya pasangan **Uji** yang merupakan pengujian. Batang **Latih** in-sample: model sudah melihat "
+                    "data itu, sehingga hanya menunjukkan bahwa model bahkan tidak menebak gerak kuat pada data yang "
+                    "dipelajarinya.\n"
+                    "- Batang aktual di sini memakai hari yang bisa diprediksi LSTM (setelah jendela "
+                    f"{siml['pengaturan']['sequence_length']} hari, tanpa 148 hari validasi), sehingga porsinya sedikit "
+                    "berbeda dari grafik 1b.")
+            st.markdown("<p class='catatan'><b>1b. Data aktual saja</b> (seluruh hari, perubahan pada hari yang sama):"
+                        "</p>", unsafe_allow_html=True)
         fk = go.Figure()
         for k in ps["kelas"]:
             fk.add_trace(go.Bar(y=["Uji 30%", "Latih 70%"], x=[uj["kelas_pct"][k], lt["kelas_pct"][k]], name=k,
@@ -918,6 +957,27 @@ with tab_sim:
         st.markdown("<p class='catatan'>Siklus pengetatan = keputusan RDG terakhir menaikkan BI-Rate; pelonggaran = "
                     "menurunkan. Rata = rata-rata perubahan IHSG (%) pada kelompok hari itu. Uji: t-test Welch "
                     "terhadap hari lainnya.</p>", unsafe_allow_html=True)
+        if siml is not None:
+            st.markdown("<p class='catatan'><b>Versi LSTM:</b> rata-rata IHSG besok (H+1) yang benar-benar terjadi "
+                        "dibanding rata-rata yang diprediksi LSTM 70/30, per kondisi hari ini.</p>",
+                        unsafe_allow_html=True)
+            nb = {"latih": "Latih (in-sample)", "validasi": "Validasi", "uji": "Uji"}
+            st.dataframe(pd.DataFrame([{
+                "Bagian": nb[r["bagian"]], "Kondisi": r["kondisi"], "n": r["n"], "Aktual besok (%)": r["aktual_besok"],
+                "Prediksi LSTM besok (%)": r["pred_besok"], "p prediksi vs hari lain": r["p_pred_vs_lain"]}
+                for r in siml["per_kondisi"] if r["bagian"] != "validasi"]), hide_index=True, width="stretch",
+                column_config={"Aktual besok (%)": st.column_config.NumberColumn(format="%+.3f"),
+                               "Prediksi LSTM besok (%)": st.column_config.NumberColumn(format="%+.4f"),
+                               "p prediksi vs hari lain": st.column_config.NumberColumn(format="%.4f")})
+            pk = {(r["bagian"], r["kondisi"]): r for r in siml["per_kondisi"]}
+            ks = pk[("uji", "siklus pengetatan")]
+            st.markdown(
+                "<p class='catatan'>Prediksi LSTM memang berbeda menurut kondisi (p kecil pada siklus BI-Rate), tetapi "
+                f"besarnya hanya sekitar ±0,01-0,05%, dan arahnya tidak cocok dengan kenyataan. Contoh di data uji: "
+                f"pada siklus pengetatan LSTM menebak {fmt_pct(ks['pred_besok'], 3)}, padahal IHSG besok rata-rata "
+                f"{fmt_pct(ks['aktual_besok'], 3)}. Jadi LSTM memakai BI-Rate dan kurs sebagai input, tetapi tidak "
+                "menghasilkan pola H+1 yang berulang, sejalan dengan tabel data aktual di atas.</p>",
+                unsafe_allow_html=True)
         with st.expander("Cara membaca tabel ini"):
             st.markdown(
                 "- Satu baris = satu kondisi, misalnya *kurs naik (rupiah melemah)* berarti JISDOR naik lebih dari "
@@ -939,6 +999,12 @@ with tab_sim:
                                 name="Data latih" if b == "latih" else "Data uji", marker_color=warna,
                                 customdata=[lj[b]["per_kelas"][k]["n"] for k in ps["kelas"]],
                                 hovertemplate="%{x}: besok rata-rata %{y:+.2f}% (n %{customdata})<extra></extra>"))
+        if siml is not None:
+            pu = siml["per_kelas_hari_ini"]["uji"]
+            fl.add_trace(go.Bar(x=ps["kelas"], y=[pu[k]["pred_besok"] for k in ps["kelas"]],
+                                name="Prediksi LSTM (data uji)", marker_color=STEEL,
+                                customdata=[pu[k]["n"] for k in ps["kelas"]],
+                                hovertemplate="%{x}: LSTM menebak besok %{y:+.3f}% (n %{customdata})<extra></extra>"))
         fl.add_hline(y=0, line_color=INK, line_width=1)
         fl.update_layout(**layout_dasar(barmode="group", height=300, hovermode="closest",
                                         xaxis=dict(title="Kelas IHSG hari ini"),
@@ -950,10 +1016,16 @@ with tab_sim:
             "maupun data uji. Naik kuat hari ini tidak berarti naik lagi besok, dan turun kuat tidak berarti "
             "berbalik naik." if not sig else f"Kelas dengan beda signifikan: {', '.join(sorted(set(sig)))}.")
             + "</p>", unsafe_allow_html=True)
+        if siml is not None:
+            st.markdown(
+                "<p class='catatan'>Batang steel adalah tebakan LSTM untuk besok pada hari-hari data uji yang sama. "
+                "Semuanya positif kecil (sekitar +0,01% s.d. +0,06%) di setiap kelas, termasuk setelah turun kuat "
+                "ketika IHSG aktual besoknya justru rata-rata turun. LSTM tidak mempelajari pola lanjutan dari kelas "
+                "hari ini.</p>", unsafe_allow_html=True)
         with st.expander("Cara membaca grafik ini"):
             st.markdown(
                 "- Sumbu X adalah kelas IHSG **hari ini**, sumbu Y rata-rata perubahan IHSG **besok** untuk "
-                "hari-hari di kelas itu. Abu-abu = data latih, emas = data uji.\n"
+                "hari-hari di kelas itu. Abu-abu = data latih, emas = data uji, steel = prediksi LSTM di data uji.\n"
                 "- Bila ada momentum, batang naik kuat akan tinggi positif. Bila ada pembalikan, batang turun kuat "
                 "akan positif dan naik kuat negatif.\n"
                 "- Perhatikan skala sumbu Y: semua batang hanya sepersekian persen, jauh lebih kecil dari gerak "
